@@ -1,0 +1,4 @@
+ACadSharp upstream: https://github.com/DomCR/ACadSharp commit 6ef32981983904695060e055c66acbe5a6220b89 (master, 2026-11-20)
+CSUtilities upstream: https://github.com/DomCR/CSUtilities commit 07a173b3f40aeb4164cf86e81976ada7f49e5a9b
+License: MIT (see LICENSE)
+本目录为 vendored 副本，本项目对其做的修改见 git 历史。

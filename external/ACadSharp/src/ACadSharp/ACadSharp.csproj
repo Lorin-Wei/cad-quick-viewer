@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<Authors>DomCr</Authors>
+		<PackageId>ACadSharp</PackageId>
+		<PackageTags>C# Dwg Dxf</PackageTags>
+		<RepositoryUrl>https://github.com/DomCR/ACadSharp</RepositoryUrl>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<RepositoryType>git</RepositoryType>
+		<PackageProjectUrl>https://github.com/DomCR/ACadSharp</PackageProjectUrl>
+		<Copyright>Copyright (c) 2026 Albert Domenech</Copyright>
+		<Description>C# library to read/write cad files like dxf/dwg.</Description>
+		<GeneratePackageOnBuild>False</GeneratePackageOnBuild>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile><WarningLevel>0</WarningLevel><AnalysisLevel>none</AnalysisLevel><NoWarn>$(NoWarn);CS1591;CS0618;CS8632;CS0162;CS0612;CS0168;CS0219;CS0414;CS0649;CS0169;CA2022;CA2200;SYSLIB0051;CS0108;CS0114;CS1570;CS1572;CS1573;CS1574;CS1587;CS0659;CS0661;CS0660</NoWarn>
+		
+		<Version>3.8.53</Version>
+		<PackageOutputPath>../nupkg</PackageOutputPath>
+		<SignAssembly>True</SignAssembly>
+		<AssemblyOriginatorKeyFile>../ACadSharp.snk</AssemblyOriginatorKeyFile>
+	</PropertyGroup>
+
+	<Import Project="..\CSUtilities\CSMath\CSMath.projitems" Label="Shared" />
+
+	<Import Project="..\CSUtilities\CSUtilities\CSUtilities.projitems" Label="Shared" />
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+		<PackageReference Include="System.Memory" Version="4.6.3" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1' OR '$(TargetFramework)' == 'netstandard2.0'">
+		<PackageReference Include="System.Memory" Version="4.6.3" />
+		<PackageReference Include="System.Text.Encoding.CodePages" Version="9.0.6" />
+	</ItemGroup>
+
+</Project>
+
+

@@ -1,0 +1,526 @@
+﻿<Window x:Class="CadViewer.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gl="clr-namespace:OpenTK.Wpf;assembly=GLWpfControl"
+        Title="CAD 快速看图" Width="1440" Height="900" MinWidth="900" MinHeight="560"
+        Background="{StaticResource WindowBg}" Foreground="{StaticResource Fore}"
+        FontFamily="Microsoft YaHei UI" FontSize="13"
+        AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver"
+        PreviewKeyDown="Window_PreviewKeyDown" PreviewTextInput="Window_PreviewTextInput" Closing="Window_Closing"
+        Icon="app.ico" StateChanged="Window_StateChanged">
+    <!-- 自绘标题栏：和功能区同色连成一体（Windows 10 不能改系统标题栏颜色）。保留系统的拖动、贴边、双击最大化和窗口菜单 -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="34" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Border x:Name="RootBorder" BorderBrush="{StaticResource FrameLine}" BorderThickness="1">
+    <DockPanel>
+        <!-- 标题栏：图标、快速访问工具栏、标题、窗口按钮 -->
+        <Grid x:Name="TitleBar" DockPanel.Dock="Top" Height="32" Background="{StaticResource RibbonBg}">
+            <DockPanel>
+                <Button DockPanel.Dock="Left" x:Name="AppIconButton" Width="38" Focusable="False" WindowChrome.IsHitTestVisibleInChrome="True" Click="AppIcon_Click" ToolTip="窗口菜单">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="Transparent">
+                                <Image Source="app.ico" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" />
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Open}" Click="Open_Click" ToolTip="打开 (Ctrl+O)" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Recent}" Click="Recent_Click" ToolTip="最近打开" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Undo}" Click="Undo_Click" ToolTip="撤销 (Ctrl+Z)" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Redo}" Click="Redo_Click" ToolTip="重做 (Ctrl+Y)" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Print}" Click="Print_Click" ToolTip="打印" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Image}" Click="ExportImage_Click" ToolTip="导出图片" />
+                    <Rectangle Width="1" Height="16" Fill="{StaticResource Line}" Margin="6,0" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Distance}" Click="QatTool_Click" CommandParameter="MeasureDistance" ToolTip="距离 (DI)" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.PickArea}" Click="QatTool_Click" CommandParameter="MeasurePickArea" ToolTip="点选面积 (AO)" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Area}" Click="QatTool_Click" CommandParameter="MeasureArea" ToolTip="面积 (AA)" />
+                    <Rectangle Width="1" Height="16" Fill="{StaticResource Line}" Margin="6,0,4,0" />
+                </StackPanel>
+                <!-- 功能区选项卡标题（放在标题栏里，省一整行）：单击切换，双击收起/展开 -->
+                <StackPanel x:Name="RibbonHeaders" DockPanel.Dock="Left" Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource TitleTab}" Content="看图" Tag="0" IsChecked="True" Click="RibbonHeader_Click" PreviewMouseDoubleClick="RibbonHeader_DoubleClick" />
+                    <RadioButton Style="{StaticResource TitleTab}" Content="测量" Tag="1" Click="RibbonHeader_Click" PreviewMouseDoubleClick="RibbonHeader_DoubleClick" />
+                    <RadioButton Style="{StaticResource TitleTab}" Content="标注" Tag="2" Click="RibbonHeader_Click" PreviewMouseDoubleClick="RibbonHeader_DoubleClick" />
+                    <RadioButton Style="{StaticResource TitleTab}" Content="绘图" Tag="3" Click="RibbonHeader_Click" PreviewMouseDoubleClick="RibbonHeader_DoubleClick" />
+                    <RadioButton Style="{StaticResource TitleTab}" Content="编辑" Tag="4" Click="RibbonHeader_Click" PreviewMouseDoubleClick="RibbonHeader_DoubleClick" />
+                    <RadioButton Style="{StaticResource TitleTab}" Content="帮助" Tag="5" Click="RibbonHeader_Click" PreviewMouseDoubleClick="RibbonHeader_DoubleClick" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="RibbonToggle" Style="{StaticResource QatButton}" Tag="{StaticResource I.ChevronUp}" VerticalAlignment="Center" Margin="0,0,6,0"
+                            Click="RibbonToggle_Click" ToolTip="收起功能区（双击选项卡也可以）" />
+                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="最小化" />
+                    <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="最大化" />
+                    <Button Style="{StaticResource CaptionClose}" Content="&#xE8BB;" Click="CloseWindow_Click" ToolTip="关闭" />
+                </StackPanel>
+                <TextBlock x:Name="TitleText" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{StaticResource ForeDim}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="12,0" IsHitTestVisible="False" />
+            </DockPanel>
+        </Grid>
+
+        <!-- 功能区 -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource RibbonBg}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+            <Grid>
+                <TabControl x:Name="Ribbon" Background="Transparent" BorderThickness="0" Padding="0">
+                    <TabControl.Template>
+                        <ControlTemplate TargetType="TabControl">
+                            <StackPanel>
+                                <!-- 选项卡标题显示在标题栏里；这里保留一个高度为 0 的标题面板，WPF 要靠它生成选项卡才能显示内容 -->
+                                <TabPanel IsItemsHost="True" Height="0" ClipToBounds="True" />
+                                <ContentPresenter ContentSource="SelectedContent" />
+                            </StackPanel>
+                        </ControlTemplate>
+                    </TabControl.Template>
+                    <TabItem Header="看图" Style="{StaticResource RibbonTab}">
+                        <StackPanel Orientation="Horizontal" Margin="4,2,4,2">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Open}" Content="打开" Click="Open_Click" ToolTip="打开图纸 (Ctrl+O)" />
+                                    <Button x:Name="RecentButton" Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Recent}" Content="最近" Click="Recent_Click" ToolTip="最近打开的图纸" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Prev}" Content="上一张" Click="PrevFile_Click" ToolTip="同目录上一张 (PageUp)" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Next}" Content="下一张" Click="NextFile_Click" ToolTip="同目录下一张 (PageDown)" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Associate}" Content="关联DWG" Click="Associate_Click" ToolTip="设置为 DWG / DXF 的默认打开程序，之后双击图纸直接用本软件打开" />
+                                </StackPanel>
+                                <TextBlock Text="文件" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Extents}" Content="全图" Click="ZoomExtents_Click" ToolTip="显示全图（双击鼠标中键）" />
+                                    <RadioButton x:Name="T_ZoomWindow" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.ZoomWindow}" Content="窗口缩放" Click="Tool_Click" ToolTip="框选放大" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.ZoomIn}" Content="放大" Click="ZoomIn_Click" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.ZoomOut}" Content="缩小" Click="ZoomOut_Click" />
+                                    <RadioButton x:Name="T_None" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Pan}" Content="平移" Click="Tool_Click" IsChecked="True" ToolTip="左键拖动平移，单击选择批注" />
+                                </StackPanel>
+                                <TextBlock Text="视图" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Layers}" Content="图层" Click="TogglePanel_Click" ToolTip="显示/隐藏图层和批注面板" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.SearchText}" Content="查找文字" Click="ShowSearch_Click" ToolTip="查找图中文字 (Ctrl+F)" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Blocks}" Content="块统计" Click="ShowBlocks_Click" ToolTip="统计各个图块的数量" />
+                                    <RadioButton x:Name="T_LayerOff" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.LayerOff}" Content="点选关层" Click="Tool_Click" ToolTip="点击图形，关闭它所在的图层" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Background}" Content="背景" Click="Background_Click" ToolTip="切换黑/白/灰背景" />
+                                    <ToggleButton x:Name="MonoToggle" Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Mono}" Content="单色" Click="Mono_Click" ToolTip="所有图形按单一颜色显示" />
+                                    <ToggleButton x:Name="LineWeightToggle" Style="{StaticResource RibbonButton}" Tag="{StaticResource I.LineWeight}" Content="线宽" Click="LineWeight_Click" ToolTip="显示 / 隐藏线宽（图层或对象设置的线宽，大于 0.25 mm 的按粗细显示）" />
+                                </StackPanel>
+                                <TextBlock Text="显示" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Image}" Content="导出图片" Click="ExportImage_Click" ToolTip="把当前视图导出为高清 PNG" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Print}" Content="打印" Click="Print_Click" ToolTip="打印当前视图" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Info}" Content="图纸信息" Click="Info_Click" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Settings}" Content="设置" Click="Settings_Click" ToolTip="缓存位置、大小上限、开关" />
+                                </StackPanel>
+                                <TextBlock Text="输出" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </TabItem>
+
+                    <TabItem Header="测量" Style="{StaticResource RibbonTab}">
+                        <StackPanel Orientation="Horizontal" Margin="4,2,4,2">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="T_MeasureDistance" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Distance}" Content="距离" Click="Tool_Click" ToolTip="两点距离（对齐）" />
+                                    <RadioButton x:Name="T_MeasureLinear" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Linear}" Content="线性" Click="Tool_Click" ToolTip="水平或垂直距离：点两点后移动鼠标决定方向" />
+                                    <RadioButton x:Name="T_MeasureContinuous" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Continuous}" Content="连续" Click="Tool_Click" ToolTip="连续测量累加长度，右键或回车结束" />
+                                    <RadioButton x:Name="T_MeasurePick" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.PickLength}" Content="点选长度" Click="Tool_Click" ToolTip="点击线、多段线、圆弧等，测量其长度（闭合图形同时给出面积）" />
+                                    <RadioButton x:Name="T_MeasureBatch" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Batch}" Content="批量测量" Click="Tool_Click" ToolTip="框选多个图形，统计总长度和总面积" />
+                                    <RadioButton x:Name="T_MeasureArc" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.ArcLength}" Content="弧长" Click="Tool_Click" ToolTip="点击圆弧，或依次点起点、弧上一点、终点" />
+                                </StackPanel>
+                                <TextBlock Text="长度" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="T_MeasureArea" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Area}" Content="面积" Click="Tool_Click" ToolTip="依次点多边形顶点，右键或回车结束 (AA)" />
+                                    <RadioButton x:Name="T_MeasurePickArea" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.PickArea}" Content="点选面积" Click="Tool_Click"
+                                                 ToolTip="点击闭合多段线、圆、填充边界等图形的边线或内部，直接得到面积和周长；可连续点选，状态栏显示合计 (AO)" />
+                                    <RadioButton x:Name="T_MeasureRectArea" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.RectArea}" Content="矩形面积" Click="Tool_Click" />
+                                    <RadioButton x:Name="T_MeasureAngle" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Angle}" Content="角度" Click="Tool_Click" ToolTip="先点角的顶点，再点两条边上的点" />
+                                    <RadioButton x:Name="T_MeasureRadius" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Radius}" Content="半径" Click="Tool_Click" ToolTip="点击圆或圆弧" />
+                                    <RadioButton x:Name="T_MeasureCoordinate" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Coordinate}" Content="坐标" Click="Tool_Click" ToolTip="点击要测的点，再点标签位置" />
+                                </StackPanel>
+                                <TextBlock Text="面积 / 角度 / 坐标" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Settings}" Content="比例设置" Click="MeasureSettings_Click" ToolTip="设置测量比例、单位和小数位" />
+                                    <RadioButton x:Name="T_Calibrate" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Ruler}" Content="校准比例" Click="Tool_Click" ToolTip="量一段已知长度，自动计算比例" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Table}" Content="导出结果" Click="ExportMeasure_Click" ToolTip="把测量结果导出为 Excel 可打开的 CSV" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Eraser}" Content="清除测量" Click="ClearMeasures_Click" />
+                                </StackPanel>
+                                <TextBlock Text="设置" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </TabItem>
+
+                    <TabItem Header="标注" Style="{StaticResource RibbonTab}">
+                        <StackPanel Orientation="Horizontal" Margin="4,2,4,2">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="T_Text" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Text}" Content="文字" Click="Tool_Click" />
+                                    <RadioButton x:Name="T_Leader" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Leader}" Content="引线文字" Click="Tool_Click" ToolTip="先点箭头位置，再点文字位置" />
+                                    <RadioButton x:Name="T_DimAligned" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.DimAligned}" Content="对齐标注" Click="Tool_Click" ToolTip="点两点，再点尺寸线位置" />
+                                    <RadioButton x:Name="T_DimLinear" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.DimLinear}" Content="线性标注" Click="Tool_Click" />
+                                    <RadioButton x:Name="T_Pin" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Pin}" Content="图钉" Click="Tool_Click" />
+                                </StackPanel>
+                                <TextBlock Text="批注" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="T_Cloud" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Cloud}" Content="矩形云线" Click="Tool_Click" />
+                                    <RadioButton x:Name="T_CloudPolygon" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.CloudPolygon}" Content="多边形云线" Click="Tool_Click" ToolTip="依次点顶点，右键或回车结束" />
+                                    <RadioButton x:Name="T_Arrow" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Arrow}" Content="箭头" Click="Tool_Click" />
+                                </StackPanel>
+                                <TextBlock Text="审图" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel x:Name="StylePanel1">
+                                <ContentControl x:Name="StyleHost1" />
+                                <TextBlock Text="样式" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </TabItem>
+
+                    <TabItem Header="绘图" Style="{StaticResource RibbonTab}">
+                        <StackPanel Orientation="Horizontal" Margin="4,2,4,2">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="T_Line" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Line}" Content="直线" Click="Tool_Click" />
+                                    <RadioButton x:Name="T_Polyline" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Polyline}" Content="多段线" Click="Tool_Click" ToolTip="右键或回车结束" />
+                                    <RadioButton x:Name="T_Rectangle" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Rectangle}" Content="矩形" Click="Tool_Click" />
+                                    <RadioButton x:Name="T_Circle" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Circle}" Content="圆" Click="Tool_Click" ToolTip="先点圆心，再点圆上一点" />
+                                    <RadioButton x:Name="T_Ellipse" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Ellipse}" Content="椭圆" Click="Tool_Click" ToolTip="拖出外接矩形" />
+                                    <RadioButton x:Name="T_Freehand" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Freehand}" Content="手绘" Click="Tool_Click" ToolTip="按住左键绘制" />
+                                </StackPanel>
+                                <TextBlock Text="形状" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel>
+                                <ContentControl x:Name="StyleHost2" />
+                                <TextBlock Text="样式" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </TabItem>
+
+                    <TabItem Header="编辑" Style="{StaticResource RibbonTab}">
+                        <StackPanel Orientation="Horizontal" Margin="4,2,4,2">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="T_Select" Style="{StaticResource RibbonToolButton}" Tag="{StaticResource I.Select}" Content="选择" Click="Tool_Click" ToolTip="点选批注，拖动可移动，Delete 删除" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Delete}" Content="删除" Click="DeleteSelected_Click" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Undo}" Content="撤销" Click="Undo_Click" ToolTip="Ctrl+Z" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Redo}" Content="重做" Click="Redo_Click" ToolTip="Ctrl+Y" />
+                                    <ToggleButton x:Name="HideMarkupsToggle" Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Hide}" Content="隐藏批注" Click="HideMarkups_Click" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Trash}" Content="清空批注" Click="ClearAll_Click" />
+                                </StackPanel>
+                                <TextBlock Text="批注编辑" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Export}" Content="导出批注" Click="ExportMarkups_Click" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Import}" Content="导入批注" Click="ImportMarkups_Click" />
+                                </StackPanel>
+                                <TextBlock Text="批注文件" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </TabItem>
+
+                    <TabItem Header="帮助" Style="{StaticResource RibbonTab}">
+                        <StackPanel Orientation="Horizontal" Margin="4,2,4,2">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Help}" Content="使用说明" Click="Help_Click" ToolTip="功能说明和操作方法 (F1)" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Keyboard}" Content="快捷键" Click="Shortcuts_Click" ToolTip="快捷键和常用命令" />
+                                </StackPanel>
+                                <TextBlock Text="帮助" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                            <Rectangle Style="{StaticResource GroupSep}" />
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Mail}" Content="意见反馈" Click="Feedback_Click" ToolTip="发邮件反馈问题和建议" />
+                                    <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource I.Info}" Content="关于" Click="About_Click" ToolTip="版本、作者和开源组件" />
+                                </StackPanel>
+                                <TextBlock Text="支持" Style="{StaticResource GroupLabel}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </TabItem>
+                </TabControl>
+
+            </Grid>
+        </Border>
+
+        <!-- 图纸标签页 -->
+        <Border x:Name="DocTabBar" DockPanel.Dock="Top" Background="{StaticResource RibbonBg}" Padding="6,2,6,0" Visibility="Collapsed">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="DocTabs" Orientation="Horizontal" VerticalAlignment="Bottom" />
+            </ScrollViewer>
+        </Border>
+
+        <!-- 状态栏 -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource RibbonBg}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="8,2">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <ToggleButton x:Name="SnapToggle" Content="捕捉 F3" IsChecked="True" Style="{StaticResource StatusToggle}" Click="Snap_Click" ToolTip="对象捕捉：端点、中点、圆心、交点、垂足、象限点、节点、最近点" />
+                    <ToggleButton x:Name="LineWeightStatus" Content="线宽" Style="{StaticResource StatusToggle}" Click="LineWeightStatus_Click" ToolTip="显示 / 隐藏线宽" />
+                    <ToggleButton x:Name="OrthoToggle" Content="正交 F8" Style="{StaticResource StatusToggle}" Click="Ortho_Click" ToolTip="正交：只画水平或垂直方向" />
+                    <TextBlock x:Name="ScaleText" Margin="10,0" Foreground="{StaticResource ForeDim}" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Fullscreen}" Height="24" Click="CleanScreen_Click" ToolTip="全屏显示：收起功能区和面板 (Ctrl+0)" />
+                </StackPanel>
+                <StackPanel x:Name="SpaceTabs" DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="CoordText" Width="250" Foreground="{StaticResource Fore}" VerticalAlignment="Center" FontFamily="Consolas, Microsoft YaHei UI" />
+                <TextBlock x:Name="StatusText" Foreground="{StaticResource ForeDim}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
+        <!-- 命令行：显示当前提示，可直接键入命令（AutoCAD 别名、中文名或拼音首字母），在图上直接打字也会进到这里 -->
+        <Border x:Name="CommandBar" DockPanel.Dock="Bottom" Background="#262A31" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Height="26">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Viewbox Width="16" Height="16" Margin="10,0,6,0" VerticalAlignment="Center">
+                    <Canvas Width="24" Height="24">
+                        <Path Data="{StaticResource I.Command}" Stroke="{StaticResource AccentFore}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                    </Canvas>
+                </Viewbox>
+                <TextBlock x:Name="CommandPrompt" Grid.Column="1" Text="命令:" Foreground="{StaticResource AccentFore}" VerticalAlignment="Center" Margin="0,0,8,0" MaxWidth="760" TextTrimming="CharacterEllipsis" />
+                <TextBox x:Name="CommandBox" Grid.Column="2" Style="{StaticResource CommandBox}" PreviewKeyDown="CommandBox_PreviewKeyDown" TextChanged="CommandBox_TextChanged"
+                         LostKeyboardFocus="CommandBox_LostFocus" GotKeyboardFocus="CommandBox_GotFocus" />
+                <TextBlock x:Name="CommandPlaceholder" Grid.Column="2" IsHitTestVisible="False" VerticalAlignment="Center" Margin="2,0,0,0" Foreground="#6E7782"
+                           Text="键入命令：DI 距离 · AA 面积 · AO 点选面积 · Z 窗口缩放 · ZE 全图 · LA 图层 … 也可以输中文或拼音首字母；回车/空格重复上一个命令" />
+                <Popup x:Name="CommandPopup" PlacementTarget="{Binding ElementName=CommandBox}" Placement="Top" AllowsTransparency="True" StaysOpen="True" Focusable="False" PopupAnimation="None">
+                    <Border Background="#2B3038" BorderBrush="#454C57" BorderThickness="1" CornerRadius="6" Padding="4" Margin="0,0,0,4" MinWidth="380">
+                        <ListBox x:Name="CommandList" Background="Transparent" BorderThickness="0" Focusable="False" MaxHeight="300"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseLeftButtonUp="CommandList_Click">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding Alias}" Width="64" FontFamily="Consolas" Foreground="{StaticResource AccentFore}" />
+                                        <TextBlock Text="{Binding Name}" Width="96" />
+                                        <TextBlock Text="{Binding Desc}" Foreground="{StaticResource ForeDim}" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                </Popup>
+            </Grid>
+        </Border>
+
+
+
+        <!-- 右侧面板 -->
+        <Border x:Name="SidePanel" DockPanel.Dock="Right" Width="300" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+            <Grid>
+            <TabControl x:Name="SideTabs" Background="Transparent" BorderThickness="0" Padding="0">
+                <TabItem Header="图层" Style="{StaticResource RibbonTab}">
+                    <DockPanel Margin="6">
+                        <TextBox x:Name="LayerFilter" DockPanel.Dock="Top" Margin="0,0,0,6" Padding="4,3" Background="#22262C" Foreground="{StaticResource Fore}" BorderBrush="{StaticResource Line}" TextChanged="LayerFilter_TextChanged" ToolTip="按名称筛选图层" />
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Button Style="{StaticResource FlatButton}" Content="全开" Click="LayersAllOn_Click" />
+                            <Button Style="{StaticResource FlatButton}" Content="全关" Click="LayersAllOff_Click" />
+                            <Button Style="{StaticResource FlatButton}" Content="反选" Click="LayersInvert_Click" />
+                            <Button Style="{StaticResource FlatButton}" Content="恢复" Click="LayersReset_Click" ToolTip="恢复图纸原始的图层开关" />
+                        </WrapPanel>
+                        <ListBox x:Name="LayerList" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Fore}"
+                                 VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <CheckBox IsChecked="{Binding Visible, Mode=TwoWay}" Click="LayerCheck_Click" VerticalAlignment="Center" />
+                                        <Border Width="12" Height="12" Margin="6,0" Background="{Binding Brush}" BorderBrush="#666" BorderThickness="1" />
+                                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Info}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+                <TabItem x:Name="SearchTab" Header="查找" Style="{StaticResource RibbonTab}">
+                    <DockPanel Margin="6">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="查找" Click="Search_Click" />
+                            <TextBox x:Name="SearchBox" Padding="4,3" Background="#22262C" Foreground="{StaticResource Fore}" BorderBrush="{StaticResource Line}" KeyDown="SearchBox_KeyDown" ToolTip="查找图中文字（包括块内文字和属性），回车开始" />
+                        </DockPanel>
+                        <TextBlock x:Name="SearchInfo" DockPanel.Dock="Top" Foreground="{StaticResource ForeDim}" Margin="0,0,0,4" TextWrapping="Wrap" />
+                        <ListBox x:Name="SearchList" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Fore}"
+                                 SelectionChanged="SearchList_SelectionChanged" VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,2">
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Info}" Foreground="#9AA3AE" FontSize="11" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+                <TabItem x:Name="BlockTab" Header="块统计" Style="{StaticResource RibbonTab}">
+                    <DockPanel Margin="6">
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                            <Button Style="{StaticResource FlatButton}" Content="导出统计" Click="ExportBlocks_Click" />
+                        </WrapPanel>
+                        <TextBox x:Name="BlockFilter" DockPanel.Dock="Top" Margin="0,0,0,6" Padding="4,3" Background="#22262C" Foreground="{StaticResource Fore}" BorderBrush="{StaticResource Line}" TextChanged="BlockFilter_TextChanged" ToolTip="按块名筛选" />
+                        <ListBox x:Name="BlockList" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Fore}"
+                                 SelectionChanged="BlockList_SelectionChanged" VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" FontWeight="SemiBold" Margin="8,0,0,0" />
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+                <TabItem x:Name="MarkupTab" Header="批注" Style="{StaticResource RibbonTab}">
+                    <DockPanel Margin="6">
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                            <Button Style="{StaticResource FlatButton}" Content="定位" Click="LocateMarkup_Click" />
+                            <Button Style="{StaticResource FlatButton}" Content="删除" Click="DeleteSelected_Click" />
+                            <Button Style="{StaticResource FlatButton}" Content="导出结果" Click="ExportMeasure_Click" />
+                        </WrapPanel>
+                        <TextBlock x:Name="MeasureSummary" DockPanel.Dock="Bottom" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource ForeDim}" />
+                        <ListBox x:Name="MarkupList" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Fore}"
+                                 SelectionChanged="MarkupList_SelectionChanged" MouseDoubleClick="MarkupList_DoubleClick"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,2">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Detail}" Foreground="#9AA3AE" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+            <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.ChevronRight}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,4,0"
+                    Click="SideCollapse_Click" ToolTip="收起面板（收到右侧，点边上的标签再展开）" />
+            </Grid>
+        
+        </Border>
+
+        <!-- 右侧面板收起后的窄条：点标签展开到对应页 -->
+        <Border x:Name="SideStrip" DockPanel.Dock="Right" Width="30" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Visibility="Collapsed">
+            <StackPanel>
+                <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.ChevronLeft}" Margin="0,4,0,6" Click="SideExpand_Click" ToolTip="展开面板" />
+                <Button Style="{StaticResource SideStripTab}" Content="图层" Tag="0" Click="SideStripTab_Click" />
+                <Button Style="{StaticResource SideStripTab}" Content="查找" Tag="1" Click="SideStripTab_Click" />
+                <Button Style="{StaticResource SideStripTab}" Content="块统计" Tag="2" Click="SideStripTab_Click" />
+                <Button Style="{StaticResource SideStripTab}" Content="批注" Tag="3" Click="SideStripTab_Click" />
+            </StackPanel>
+        </Border>
+        <!-- 绘图区 -->
+        <Grid x:Name="ViewHost" ClipToBounds="True">
+            <gl:GLWpfControl x:Name="Gl" Focusable="True"
+                             MouseMove="Gl_MouseMove" MouseDown="Gl_MouseDown" MouseUp="Gl_MouseUp" MouseWheel="Gl_MouseWheel"
+                             MouseLeave="Gl_MouseLeave" SizeChanged="Gl_SizeChanged" />
+            <Canvas x:Name="OverlayCanvas" IsHitTestVisible="True" Background="{x:Null}">
+                <Border x:Name="TextInputBox" Visibility="Collapsed" Background="#2E333B" BorderBrush="{StaticResource Accent}" BorderThickness="1" CornerRadius="4" Padding="6">
+                    <StackPanel>
+                        <TextBlock x:Name="TextInputTitle" Text="输入文字" Foreground="{StaticResource ForeDim}" Margin="0,0,0,4" />
+                        <TextBox x:Name="TextInputField" MinWidth="220" MinHeight="26" AcceptsReturn="True" TextWrapping="Wrap" MaxWidth="420"
+                                 Background="#22262C" Foreground="{StaticResource Fore}" CaretBrush="White" BorderBrush="{StaticResource Line}" PreviewKeyDown="TextInput_PreviewKeyDown" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                            <TextBlock Text="Ctrl+Enter 确定，Esc 取消" Foreground="{StaticResource ForeDim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Button Style="{StaticResource AccentButton}" Content="确定" Click="TextInputOk_Click" />
+                            <Button Style="{StaticResource FlatButton}" Content="取消" Click="TextInputCancel_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Canvas>
+
+            <!-- 绘图区右侧导航栏（类似 AutoCAD 的导航栏）：全图、窗口缩放、放大、缩小、平移 -->
+            <Border x:Name="NavBar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0" Padding="3" CornerRadius="8"
+                    Background="#E62B3038" BorderBrush="#454C57" BorderThickness="1" Visibility="Collapsed">
+                <StackPanel>
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Extents}" Click="ZoomExtents_Click" ToolTip="全图 (双击中键 / ZE)" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.ZoomWindow}" Click="QatTool_Click" CommandParameter="ZoomWindow" ToolTip="窗口缩放 (Z)" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.ZoomIn}" Click="ZoomIn_Click" ToolTip="放大" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.ZoomOut}" Click="ZoomOut_Click" ToolTip="缩小" />
+                    <Rectangle Height="1" Fill="#454C57" Margin="4,3" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Layers}" Click="TogglePanel_Click" ToolTip="图层面板 (LA)" />
+                    <Button Style="{StaticResource QatButton}" Tag="{StaticResource I.Background}" Click="Background_Click" ToolTip="切换背景" />
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="HintBar" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,10,0,0" Padding="12,5" CornerRadius="4"
+                    Background="#CC1E232A" Visibility="Collapsed" IsHitTestVisible="False">
+                <TextBlock x:Name="HintText" Foreground="{StaticResource Fore}" />
+            </Border>
+
+            <Border x:Name="WarnBar" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="10" Padding="10,6" CornerRadius="4"
+                    Background="#E05A3A10" BorderBrush="#C88A2A" BorderThickness="1" Visibility="Collapsed">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="知道了" Click="WarnClose_Click" />
+                    <TextBlock x:Name="WarnText" TextWrapping="Wrap" Foreground="#FFE2B0" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="LoadingPanel" Panel.ZIndex="10" Visibility="Collapsed" Background="#99000000">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock x:Name="LoadingText" Text="正在打开…" FontSize="16" HorizontalAlignment="Center" />
+                    <ProgressBar IsIndeterminate="True" Width="280" Height="4" Margin="0,12,0,0" Foreground="{StaticResource Accent}" Background="#33FFFFFF" BorderThickness="0" />
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="WelcomePanel" Background="{StaticResource WindowBg}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="560">
+                    <Path Data="{StaticResource I.Logo}" Width="48" Height="48" Stroke="{StaticResource AccentFore}" StrokeThickness="2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" Margin="0,0,0,14" />
+                    <TextBlock Text="CAD 快速看图" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock Text="DWG / DXF，本地打开，不上传，批注不改原图" Foreground="{StaticResource ForeDim}" HorizontalAlignment="Center" Margin="0,8,0,22" />
+                    <Button Style="{StaticResource AccentButton}" FontSize="14" Padding="22,9" HorizontalAlignment="Center" Click="Open_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource I.Open}" Width="24" Height="24" Stroke="White" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                  RenderTransformOrigin="0.5,0.5" Margin="0,-2,8,-2">
+                                <Path.RenderTransform>
+                                    <ScaleTransform ScaleX="0.8" ScaleY="0.8" />
+                                </Path.RenderTransform>
+                            </Path>
+                            <TextBlock Text="打开图纸" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="或把图纸拖到窗口里 · Ctrl+O" Foreground="{StaticResource ForeDim}" FontSize="12" HorizontalAlignment="Center" Margin="0,10,0,28" />
+                    <TextBlock Text="最近打开" Foreground="{StaticResource ForeDim}" FontSize="12" Margin="4,0,0,6" />
+                    <Border Background="{StaticResource PanelBg}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="4">
+                        <ItemsControl x:Name="RecentList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource FlatButton}" Background="Transparent" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch"
+                                            Click="RecentItem_Click" Tag="{Binding Path}" Padding="8,6" Margin="0">
+                                        <DockPanel>
+                                            <Path DockPanel.Dock="Left" Data="M5,2 H14 L19,7 V22 H5 Z M14,2 V7 H19" Width="24" Height="24" Stroke="{StaticResource ForeDim}"
+                                                  StrokeThickness="1.3" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Folder}" Foreground="#7F8893" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+    </Border>
+</Window>

@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/external/" />
+  <Folder Name="/external/ACadSharp/" />
+  <Folder Name="/external/ACadSharp/src/">
+    <Project Path="external/ACadSharp/src/ACadSharp/ACadSharp.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/CadViewer.App/CadViewer.App.csproj" />
+    <Project Path="src/CadViewer.Core/CadViewer.Core.csproj" />
+    <Project Path="src/CadViewer.Render/CadViewer.Render.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CadProbe/CadProbe.csproj" />
+  </Folder>
+</Solution>

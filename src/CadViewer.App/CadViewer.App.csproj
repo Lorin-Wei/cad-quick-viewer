@@ -1,0 +1,45 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>CadViewer.App</RootNamespace>
+    <AssemblyName>CADViewer</AssemblyName>
+    <Product>CAD 快速看图</Product>
+    <Version>0.5.0</Version>
+    <Authors>Lorin Wei</Authors>
+    <Company>Lorin Wei</Company>
+    <Copyright>© 2026 Lorin Wei</Copyright>
+    <Description>CAD 快速看图：离线 DWG / DXF 看图、测量、批注工具。</Description>
+    <AssemblyTitle>CAD 快速看图</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+    <TieredCompilationQuickJitForLoops>true</TieredCompilationQuickJitForLoops>
+  </PropertyGroup>
+
+  <!-- 第三方图形库不做 ReadyToRun 预编译：预编译后的 OpenTK / GLWpfControl 在本机 .NET 10 下启动即崩溃（coreclr fail-fast c0000602）。
+       解析和场景构建的耗时都在本项目和 ACadSharp 里，它们照常预编译。 -->
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="GLWpfControl.dll;LibTessDotNet.dll;LibTessDotNet.Double.dll" />
+    <PublishReadyToRunExclude Include="OpenTK.Audio.OpenAL.dll;OpenTK.Compute.dll;OpenTK.Core.dll;OpenTK.Graphics.dll;OpenTK.Input.dll;OpenTK.Mathematics.dll" />
+    <PublishReadyToRunExclude Include="OpenTK.Windowing.Common.dll;OpenTK.Windowing.Desktop.dll;OpenTK.Windowing.GraphicsLibraryFramework.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CadViewer.Core\CadViewer.Core.csproj" />
+    <ProjectReference Include="..\CadViewer.Render\CadViewer.Render.csproj" />
+    <PackageReference Include="OpenTK.GLWpfControl" Version="4.3.6" />
+  </ItemGroup>
+
+</Project>
